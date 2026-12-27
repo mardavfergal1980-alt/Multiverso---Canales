@@ -37,7 +37,12 @@ section h3{margin:26px 0 10px;font-size:19px}
 .note{color:#c7c7d9;line-height:1.5}.err{color:#fda4af}
 textarea,input[type=text]{width:100%;padding:11px;border-radius:10px;border:1px solid #33334d;background:#17172a;color:#fff;margin:6px 0}
 label{display:block;margin:12px 0 4px;color:#c7c7d9}
-@media(max-width:520px){.grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}.promo video{height:62vh}}
+.playerwrap:fullscreen,.playerwrap:-webkit-full-screen{width:100%;height:100%;border-radius:0;background:#000}
+.playerwrap:fullscreen video,.playerwrap:-webkit-full-screen video{width:100%;height:100%;max-height:none;object-fit:contain}
+video:fullscreen,video:-webkit-full-screen{width:100%;height:100%;max-height:none;object-fit:contain;background:#000}
+.fsExit{display:none;position:absolute;top:10px;right:10px;z-index:5;border:0;border-radius:999px;padding:10px 16px;background:rgba(0,0,0,.65);color:#fff;font-weight:700}
+.playerwrap:fullscreen .fsExit,.playerwrap:-webkit-full-screen .fsExit{display:block}
+@media(max-width:520px){.grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}.promo video{height:62vh}.playerwrap:fullscreen video,.promo:fullscreen video{height:100%}}
 </style>
 </head>
 <body>
@@ -52,6 +57,7 @@ label{display:block;margin:12px 0 4px;color:#c7c7d9}
 <div class="playerwrap promo" id="playerwrap">
 <video id="player" playsinline autoplay muted loop controls src="promo-aprende-jugando.mp4"></video>
 <div class="vlabel" id="vlabel">● MULTIVERSO DIGITAL · 24 HS</div>
+<button class="fsExit" id="fsExitBtn" aria-label="Salir de pantalla completa">⛶ Salir</button>
 </div>
 <div class="now"><h2 id="nowTitle">Multiverso Digital</h2><p id="nowSub">Ahora: Aprende Jugando — Gs. 100.000 · en bucle las 24 horas</p><p class="err" id="playErr"></p></div>
 <div class="controls">
@@ -59,6 +65,8 @@ label{display:block;margin:12px 0 4px;color:#c7c7d9}
 <a class="btn green" href="https://wa.me/595994362352" target="_blank" rel="noopener">Pedir por WhatsApp 0994 362352</a>
 <button class="btn white" id="channelsBtn">Ver los canales</button>
 <button class="btn dark" id="favBtn">☆ Favorito</button>
+<button class="btn dark" id="fsBtn" aria-label="Pantalla completa">⛶ Pantalla completa</button>
+<button class="btn dark" id="pipBtn" aria-label="Ventanita flotante">▣ Ventanita</button>
 </div>
 <div id="content"></div>
 </main>
@@ -193,6 +201,50 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{tab=b.datase
 $("#q").oninput=render;
 $("#channelsBtn").onclick=()=>{tab="paraguay";document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.tab==="paraguay"));render();document.querySelector("#content").scrollIntoView({behavior:"smooth"});};
 $("#soundBtn").onclick=()=>{player.muted=!player.muted;$("#soundBtn").textContent=player.muted?"Activar sonido":"Silenciar";player.play().catch(()=>{});};
+function fsElement(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
+async function toggleFullscreen(){
+ $("#playErr").textContent="";
+ try{
+  if(fsElement()){await (document.exitFullscreen?document.exitFullscreen():document.webkitExitFullscreen());return;}
+  if(player.webkitEnterFullscreen&&!wrap.requestFullscreen&&!wrap.webkitRequestFullscreen){player.webkitEnterFullscreen();return;}
+  try{await wrap.requestFullscreen({navigationUI:"hide"});}
+  catch(e){if(wrap.webkitRequestFullscreen)wrap.webkitRequestFullscreen();else await player.requestFullscreen();}
+  try{
+   if(screen.orientation&&screen.orientation.lock){
+     const land=player.videoWidth>=player.videoHeight;
+     await screen.orientation.lock(land?"landscape":"portrait");
+   }
+  }catch(e){}
+ }catch(e){
+  $("#playErr").textContent="Tu celular o navegador no permitió ampliar a pantalla completa. Probá girando el celular de costado.";
+ }
+}
+$("#fsBtn").onclick=toggleFullscreen;
+$("#fsExitBtn").onclick=toggleFullscreen;
+document.addEventListener("fullscreenchange",()=>{
+ $("#fsBtn").textContent=fsElement()?"⛶ Salir de pantalla completa":"⛶ Pantalla completa";
+ if(!fsElement()&&screen.orientation&&screen.orientation.unlock){try{screen.orientation.unlock();}catch(e){}}
+});
+document.addEventListener("webkitfullscreenchange",()=>{
+ $("#fsBtn").textContent=fsElement()?"⛶ Salir de pantalla completa":"⛶ Pantalla completa";
+});
+async function togglePip(){
+ $("#playErr").textContent="";
+ try{
+  if(document.pictureInPictureElement){await document.exitPictureInPicture();return;}
+  if(player.webkitSetPresentationMode&&typeof player.webkitPresentationMode==="string"){
+    player.webkitSetPresentationMode(player.webkitPresentationMode==="picture-in-picture"?"inline":"picture-in-picture");return;
+  }
+  if(!document.pictureInPictureEnabled||!player.requestPictureInPicture)throw new Error("sin-pip");
+  if(player.readyState===0)await player.play().catch(()=>{});
+  await player.requestPictureInPicture();
+ }catch(e){
+  $("#playErr").textContent="Tu celular o navegador no permite la ventanita flotante acá. Probá con Pantalla completa, o abrí la app instalada desde Chrome.";
+ }
+}
+$("#pipBtn").onclick=togglePip;
+player.addEventListener("enterpictureinpicture",()=>{$("#pipBtn").textContent="▣ Cerrar ventanita";});
+player.addEventListener("leavepictureinpicture",()=>{$("#pipBtn").textContent="▣ Ventanita";});
 $("#favBtn").onclick=()=>{favs=isFav(current)?favs.filter(f=>f.url!==current.url):[...favs,current];save();$("#favBtn").textContent=isFav(current)?"★ Favorito":"☆ Favorito";render();};
 let deferred=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;});
