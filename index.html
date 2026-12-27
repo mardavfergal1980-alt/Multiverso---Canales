@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b0b14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192%20(1).png">
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;padding:0;background:#0b0b14;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -68,13 +68,13 @@ const $=s=>document.querySelector(s);
 const player=$("#player"),wrap=$("#playerwrap");
 let hls=null,current={name:"Multiverso Digital",url:"promo-aprende-jugando.mp4",promo:true};
 const FEATURED=[
-{name:"ABC TV Paraguay",url:"https://tv.mitvparaguay.com/hls?id=abctv",group:"Paraguay · Noticias",note:"Señal pública; en algunos navegadores puede no cargar en esta versión instalable."},
-{name:"Telefuturo",url:"https://tv.mitvparaguay.com/hls?id=telefuturo",group:"Paraguay · General",note:"Señal pública; en algunos navegadores puede no cargar en esta versión instalable."},
-{name:"SNT",url:"https://tv.mitvparaguay.com/hls?id=snt",group:"Paraguay · General",note:"Señal pública; en algunos navegadores puede no cargar en esta versión instalable."},
-{name:"Trece",url:"https://tv.mitvparaguay.com/hls?id=trece",group:"Paraguay · General",note:"Señal pública; en algunos navegadores puede no cargar en esta versión instalable."},
-{name:"Latele",url:"https://tv.mitvparaguay.com/hls?id=latele",group:"Paraguay · General",note:"Señal pública; en algunos navegadores puede no cargar en esta versión instalable."},
-{name:"NPY",url:"https://tv.mitvparaguay.com/hls?id=npy",group:"Paraguay · Noticias",note:"Señal pública; en algunos navegadores puede no cargar en esta versión instalable."},
-{name:"C9N",url:"https://tv.mitvparaguay.com/hls?id=c9n",group:"Paraguay · Noticias",note:"Señal pública; en algunos navegadores puede no cargar en esta versión instalable."}];
+{name:"ABC TV Paraguay",url:"https://multiverso-canales-proxy.multiversodigital.workers.dev/hls?id=abctv",group:"Paraguay · Noticias"},
+{name:"Telefuturo",url:"https://multiverso-canales-proxy.multiversodigital.workers.dev/hls?id=telefuturo",group:"Paraguay · General"},
+{name:"SNT",url:"https://multiverso-canales-proxy.multiversodigital.workers.dev/hls?id=snt",group:"Paraguay · General"},
+{name:"Trece",url:"https://multiverso-canales-proxy.multiversodigital.workers.dev/hls?id=trece",group:"Paraguay · General"},
+{name:"Latele",url:"https://multiverso-canales-proxy.multiversodigital.workers.dev/hls?id=latele",group:"Paraguay · General"},
+{name:"NPY",url:"https://multiverso-canales-proxy.multiversodigital.workers.dev/hls?id=npy",group:"Paraguay · Noticias"},
+{name:"C9N",url:"https://multiverso-canales-proxy.multiversodigital.workers.dev/hls?id=c9n",group:"Paraguay · Noticias"}];
 const PY=[
 ["Paraguay TV","https://stream.paraguaytv.gov.py/memfs/bbe36fed-9b49-4d1d-adaa-4bd6d1b2e386.m3u8","Paraguay · General"],
 ["A24 Paraguay","https://a24-live.argosworkspace.com/a24/index.m3u8","Paraguay · Noticias"],

@@ -1,5 +1,5 @@
-const CACHE = "multiverso-canales-v1";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./icon.svg", "./promo-aprende-jugando.mp4"];
+const CACHE = "multiverso-canales-v2";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192%20(1).png", "./icon-512%20(1).png", "./icon-maskable-512%20(1).png", "./icon.svg", "./promo-aprende-jugando.mp4"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => Promise.allSettled(ASSETS.map((a) => cache.add(a)))).then(() => self.skipWaiting()));
 });
