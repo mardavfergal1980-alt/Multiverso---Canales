@@ -284,6 +284,19 @@ player.addEventListener("leavepictureinpicture",()=>{$("#pipBtn").textContent="�
 $("#favBtn").onclick=()=>{favs=isFav(current)?favs.filter(f=>f.url!==current.url):[...favs,current];save();$("#favBtn").textContent=isFav(current)?"★ Favorito":"☆ Favorito";render();};
 let deferred=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;});
+/* Contador anónimo: solo números, sin nombres ni datos personales.
+   Cada aparato genera un código al azar guardado en el propio aparato. */
+(function(){
+ try{
+  let devId=localStorage.getItem("mc-device");
+  if(!devId){devId=(crypto.randomUUID?crypto.randomUUID():"dev-"+Date.now()+"-"+Math.random().toString(36).slice(2,14));localStorage.setItem("mc-device",devId);}
+  const avisar=tipo=>{fetch("https://multiverso-canales-proxy.multiversodigital.workers.dev/contador/evento",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tipo:tipo,id:devId}),keepalive:true}).catch(()=>{});};
+  avisar("apertura");
+  const instalada=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  if(instalada&&!localStorage.getItem("mc-install-counted")){localStorage.setItem("mc-install-counted","1");avisar("instalacion");}
+  window.addEventListener("appinstalled",()=>{if(!localStorage.getItem("mc-install-counted")){localStorage.setItem("mc-install-counted","1");avisar("instalacion");}});
+ }catch(e){}
+})();
 $("#installBtn").onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice;deferred=null;}else{tab="instalar";render();document.querySelector("#content").scrollIntoView({behavior:"smooth"});}};
 render();
 player.play().catch(()=>{});
