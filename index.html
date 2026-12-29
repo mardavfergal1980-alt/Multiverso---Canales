@@ -24,6 +24,8 @@ main{padding:10px 12px 40px;max-width:1100px;margin:0 auto}
 .playerwrap{position:relative;background:#000;border-radius:18px;overflow:hidden}
 video{width:100%;max-height:72vh;display:block;background:#000}
 .promo video{height:min(72vh,640px);object-fit:contain}
+#playerImg{width:100%;height:min(72vh,640px);object-fit:contain;background:#000;display:none}
+input[type=password],input[type=file]{width:100%;padding:11px;border-radius:10px;border:1px solid #33334d;background:#17172a;color:#fff;margin:6px 0;font-size:16px}
 .vlabel{position:absolute;left:6px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font-size:12px;letter-spacing:2px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;opacity:.9}
 .now{padding:12px 4px 0}.now h2{margin:0 0 4px;font-size:22px}.now p{margin:0;color:#c7c7d9}
 .controls{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
@@ -56,6 +58,7 @@ video:fullscreen,video:-webkit-full-screen{width:100%;height:100%;max-height:non
 <main>
 <div class="playerwrap promo" id="playerwrap">
 <video id="player" playsinline autoplay muted loop controls src="promo-aprende-jugando.mp4"></video>
+<img id="playerImg" alt="Foto del canal Multiverso Digital">
 <div class="vlabel" id="vlabel">● MULTIVERSO DIGITAL · 24 HS</div>
 <button class="fsExit" id="fsExitBtn" aria-label="Salir de pantalla completa">⛶ Salir</button>
 </div>
@@ -132,6 +135,8 @@ let tab="inicio";
 function save(){localStorage.setItem("mc-favs",JSON.stringify(favs));localStorage.setItem("mc-mine",JSON.stringify(mine));localStorage.setItem("mc-recents",JSON.stringify(recents));}
 function isFav(c){return favs.some(f=>f.url===c.url);}
 function play(c){
+ if(c.promo){startRot();window.scrollTo({top:0,behavior:"smooth"});return;}
+ stopRot();
  current=c;recents=[c,...recents.filter(r=>r.url!==c.url)].slice(0,30);save();$("#playErr").textContent="";
  $("#nowTitle").textContent=c.name;
  $("#nowSub").textContent=c.promo?"Ahora: Aprende Jugando — Gs. 100.000 · en bucle las 24 horas":(c.group||"");
@@ -165,6 +170,177 @@ function section(title,list){
  if(!list.length){const p=document.createElement("p");p.className="note";p.textContent="Nada por acá todavía.";s.appendChild(p);return s;}
  const g=document.createElement("div");g.className="grid";list.forEach(c=>g.appendChild(card(c)));s.appendChild(g);return s;
 }
+/* ===== Canal Multiverso Digital: rotación + panel del dueño ===== */
+const CANAL_API="https://multiverso-canales-proxy.multiversodigital.workers.dev";
+let canalItems=[],rot=null,rotTimer=null,rotMuted=true;
+function fmtMB(b){return b>=1024*1024*1024?(b/1073741824).toFixed(2)+" GB":(b/1048576).toFixed(1)+" MB";}
+function stopRot(){rot=null;if(rotTimer)clearTimeout(rotTimer);rotTimer=null;player.onended=null;
+  const im=$("#playerImg");if(im)im.style.display="none";player.style.display="";}
+function startRot(){rot={i:0};showRot();}
+function showRot(){
+  if(!rot)return;
+  if(rotTimer)clearTimeout(rotTimer);
+  const seq=[{titulo:"Aprende Jugando — Gs. 100.000",tipo:"video",url:"promo-aprende-jugando.mp4",base:true},...canalItems];
+  const item=seq[rot.i%seq.length];
+  current={name:"Multiverso Digital",url:"promo-aprende-jugando.mp4",promo:true};
+  $("#nowTitle").textContent="Multiverso Digital";
+  $("#nowSub").textContent="Ahora: "+item.titulo+" · en rotación las 24 horas";
+  $("#vlabel").style.display="";wrap.classList.add("promo");
+  $("#favBtn").textContent=isFav(current)?"★ Favorito":"☆ Favorito";
+  if(hls){hls.destroy();hls=null;}
+  const avanzar=()=>{if(rot){rot.i=(rot.i+1)%seq.length;showRot();}};
+  const im=$("#playerImg");
+  if(item.tipo==="foto"){
+    player.pause();player.style.display="none";
+    im.src=item.url.startsWith("http")?item.url:CANAL_API+item.url;
+    im.style.display="block";
+    rotTimer=setTimeout(avanzar,8000);
+  }else{
+    im.style.display="none";player.style.display="";
+    player.loop=seq.length===1;player.muted=rotMuted;
+    $("#soundBtn").textContent=rotMuted?"Activar sonido":"Silenciar";
+    player.onended=seq.length>1?avanzar:null;
+    const src=item.base?item.url:(item.url.startsWith("http")?item.url:CANAL_API+item.url);
+    if(player.getAttribute("src")!==src)player.src=src;
+    player.play().catch(()=>{});
+  }
+}
+async function cargarCanal(){
+  try{
+    const r=await fetch(CANAL_API+"/canal/estado");const j=await r.json();
+    canalItems=j.items||[];
+    if(canalItems.length&&current.promo&&!rot)startRot();
+  }catch(e){}
+}
+function canalToken(){return localStorage.getItem("mc-canal-token")||"";}
+async function canalApi(path,opts){
+  opts=opts||{};opts.headers=Object.assign({},opts.headers||{});
+  if(canalToken())opts.headers["Authorization"]="Bearer "+canalToken();
+  if(opts.json){opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(opts.json);delete opts.json;}
+  const r=await fetch(CANAL_API+path,opts);
+  let j={};try{j=await r.json();}catch(e){}
+  if(!r.ok)throw new Error(j.error||("error "+r.status));
+  return j;
+}
+async function renderPanel(box){
+  box.innerHTML=`<section><h3>🎬 Mi canal · Multiverso Digital</h3>
+  <p class="note">Acá subís vos mismo videos cortos y fotos desde tu celular. Lo que subas entra en la rotación del canal para <b>todos</b> los que abren la app, después de la promo de Aprende Jugando. Cada archivo puede pesar hasta <b>500 MB</b>; para los grandes usá WiFi, porque tarda según tu conexión. <span style="opacity:.7">Versión 7</span></p>
+  <div id="panelBox"><p class="note">Cargando tu panel…</p></div></section>`;
+  const pb=$("#panelBox");if(!pb)return;
+  let estado;
+  try{estado=await canalApi("/canal/estado");}
+  catch(e){pb.innerHTML="<p class='note'>No se pudo conectar con el canal. Revisá tu internet y volvé a entrar a Mi canal.</p>";return;}
+  canalItems=estado.items||[];
+  const uso=`<p class="note">Espacio usado: <b>${fmtMB(estado.totalBytes)}</b> de ${fmtMB(estado.maxTotal)} gratis.</p>`;
+  if(!estado.reclamado){
+    pb.innerHTML=`<p class="note"><b>Primera vez:</b> creá tu clave del panel. Escribí el código de activación que te pasé y elegí tu clave (mínimo 8 caracteres). Guardala bien: con esa clave entrás siempre a subir.</p>
+    <label>Código de activación</label><input type="text" id="pCodigo" autocomplete="off" placeholder="MD-…">
+    <label>Tu clave nueva</label><input type="password" id="pClave" autocomplete="new-password">
+    <label>Repetí tu clave</label><input type="password" id="pClave2" autocomplete="new-password">
+    <button class="btn white" id="pCrear">Crear mi clave y entrar</button>
+    <p class="note" id="pMsg"></p>${uso}`;
+    $("#pCrear").onclick=async()=>{
+      const msg=$("#pMsg");
+      if($("#pClave").value!==$("#pClave2").value){msg.textContent="Las claves no coinciden, revisalas.";return;}
+      msg.textContent="Creando tu clave…";
+      try{
+        const j=await canalApi("/canal/reclamar",{method:"POST",json:{codigo:$("#pCodigo").value,clave:$("#pClave").value}});
+        localStorage.setItem("mc-canal-token",j.token);render();
+      }catch(e){msg.textContent=e.message;}
+    };
+    return;
+  }
+  let yo=null;
+  if(canalToken()){try{yo=await canalApi("/canal/yo");}catch(e){localStorage.removeItem("mc-canal-token");}}
+  if(!yo){
+    pb.innerHTML=`<p class="note">Entrá con tu clave para subir videos y fotos a tu canal.</p>
+    <label>Tu clave</label><input type="password" id="pClave" autocomplete="current-password">
+    <button class="btn white" id="pEntrar">Entrar a mi panel</button>
+    <p class="note" id="pMsg"></p>${uso}`;
+    $("#pEntrar").onclick=async()=>{
+      const msg=$("#pMsg");msg.textContent="Entrando…";
+      try{
+        const j=await canalApi("/canal/entrar",{method:"POST",json:{clave:$("#pClave").value}});
+        localStorage.setItem("mc-canal-token",j.token);render();
+      }catch(e){msg.textContent=e.message;}
+    };
+    return;
+  }
+  const items=yo.items.filter(i=>i.estado==="listo");
+  pb.innerHTML=`
+    <label>Título (ej.: Aprende Jugando — Abi jugando)</label><input type="text" id="pTitulo" placeholder="Título de lo que subís">
+    <label>Video o foto de tu celular (hasta 500 MB)</label><input type="file" id="pArchivo" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/webp,image/gif">
+    <p class="note">Videos MP4 se ven en todos los celulares. Una foto se muestra 8 segundos en la rotación.</p>
+    <button class="btn white" id="pSubir">⬆ Subir a mi canal</button>
+    <div id="pProgWrap" style="display:none;margin-top:12px"><div style="background:#23233a;border-radius:999px;height:18px;overflow:hidden"><div id="pProg" style="background:#e11d48;height:100%;width:0%"></div></div><p class="note" id="pProgTxt"></p></div>
+    <p class="note" id="pMsg"></p>${uso}
+    <h3 style="margin-top:26px">En rotación ahora (${items.length})</h3>
+    <div id="pLista"></div>
+    <button class="btn dark" id="pSalir" style="margin-top:18px">Salir del panel</button>`;
+  const lista=$("#pLista");
+  if(!items.length)lista.innerHTML="<p class='note'>Todavía no subiste nada. La promo de Aprende Jugando sigue en bucle.</p>";
+  items.forEach((item,idx)=>{
+    const d=document.createElement("div");
+    d.style.cssText="display:flex;gap:8px;align-items:center;background:#17172a;border:1px solid #26263a;border-radius:14px;padding:12px;margin-bottom:8px";
+    d.innerHTML=`<div style="flex:1;min-width:0"><b></b><div class="note" style="font-size:13px">${item.tipo==="foto"?"📷 Foto":"🎬 Video"} · ${fmtMB(item.size)}</div></div>
+      <button class="btn dark" data-a="up" aria-label="Subir en la rotación">↑</button>
+      <button class="btn dark" data-a="down" aria-label="Bajar en la rotación">↓</button>
+      <button class="btn dark" data-a="del">Borrar</button>`;
+    d.querySelector("b").textContent=(idx+1)+". "+item.titulo;
+    d.querySelectorAll("button").forEach(b=>b.onclick=async()=>{
+      const msg=$("#pMsg");
+      try{
+        if(b.dataset.a==="del"){
+          if(!confirm("¿Borrar “"+item.titulo+"” de tu canal?"))return;
+          msg.textContent="Borrando…";
+          await canalApi("/canal/item/"+item.id,{method:"DELETE"});
+        }else{
+          const ids=items.map(i=>i.id);const j=idx+(b.dataset.a==="up"?-1:1);
+          if(j<0||j>=ids.length)return;
+          [ids[idx],ids[j]]=[ids[j],ids[idx]];
+          await canalApi("/canal/orden",{method:"POST",json:{ids}});
+        }
+        await cargarCanal();render();
+      }catch(e){msg.textContent=e.message;}
+    });
+    lista.appendChild(d);
+  });
+  $("#pSalir").onclick=()=>{localStorage.removeItem("mc-canal-token");render();};
+  $("#pArchivo").onchange=e=>{
+    const f=e.target.files[0];
+    if(f&&!$("#pTitulo").value)$("#pTitulo").value=f.name.replace(/\.[^.]+$/,"");
+  };
+  $("#pSubir").onclick=async()=>{
+    const msg=$("#pMsg"),f=$("#pArchivo").files[0];
+    if(!f){msg.textContent="Primero elegí un video o una foto.";return;}
+    if(f.size>500*1024*1024){msg.textContent="Ese archivo pasa los 500 MB ("+fmtMB(f.size)+"). Elegí uno más liviano.";return;}
+    const mime=f.type||(f.name.toLowerCase().endsWith(".mp4")?"video/mp4":f.name.toLowerCase().endsWith(".png")?"image/png":"image/jpeg");
+    $("#pSubir").disabled=true;$("#pProgWrap").style.display="";msg.textContent="";
+    try{
+      const ini=await canalApi("/canal/subida",{method:"POST",json:{titulo:$("#pTitulo").value.trim()||f.name,mime,size:f.size}});
+      const P=ini.pedazo;let enviados=0;const t0=Date.now();
+      for(let n=0;n<ini.pedazos;n++){
+        const pedazo=f.slice(n*P,(n+1)*P);let ok=false,ultimoError=null;
+        for(let intento=0;intento<3&&!ok;intento++){
+          try{await canalApi(`/canal/subida/${ini.id}/pedazo/${n}`,{method:"PUT",body:pedazo,headers:{"Content-Type":"application/octet-stream"}});ok=true;}
+          catch(e){ultimoError=e;await new Promise(r=>setTimeout(r,1500));}
+        }
+        if(!ok)throw ultimoError||new Error("se cortó la subida");
+        enviados+=pedazo.size;
+        const pct=Math.round(enviados/f.size*100);
+        $("#pProg").style.width=pct+"%";
+        $("#pProgTxt").textContent=`Subiendo… ${pct}% (${fmtMB(enviados)} de ${fmtMB(f.size)}). No cierres la app.`;
+      }
+      await canalApi(`/canal/subida/${ini.id}/terminar`,{method:"POST",json:{}});
+      $("#pProgTxt").textContent="¡Listo! Ya está en la rotación de tu canal para todos.";
+      await cargarCanal();
+      setTimeout(()=>render(),1200);
+    }catch(e){
+      msg.textContent="No se pudo subir: "+e.message+". Revisá tu internet y probá de nuevo.";
+      $("#pSubir").disabled=false;
+    }
+  };
+}
 function render(){
  const q=$("#q").value.trim().toLowerCase();const box=$("#content");box.innerHTML="";
  const match=c=>!q||c.name.toLowerCase().includes(q)||(c.group||"").toLowerCase().includes(q);
@@ -195,7 +371,8 @@ function render(){
  }
  else if(tab==="favoritos"){box.appendChild(section("Favoritos",favs));}
  else if(tab==="seguir"){box.appendChild(section("Seguir viendo",recents));}
- else if(tab==="m3u"||tab==="micanal"){
+ else if(tab==="micanal"){renderPanel(box);}
+ else if(tab==="m3u"){
    box.innerHTML=`<section><h3>➕ Agregar lista M3U</h3>
    <p class="note">Agregá tus canales gratis: por <b>link</b>, pegando el <b>texto</b> de la lista, o desde un <b>archivo</b> .m3u de tu celular. Quedan guardados en este aparato y aparecen por nombre acá abajo y en Inicio.</p>
    <label>1) Link de lista M3U</label><input type="text" id="m3uUrl" placeholder="https://…/lista.m3u">
@@ -236,7 +413,7 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{tab=b.datase
 $("#q").oninput=render;
 $("#m3uBtn").onclick=()=>{tab="m3u";document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.tab==="m3u"));render();document.querySelector("#content").scrollIntoView({behavior:"smooth"});};
 $("#channelsBtn").onclick=()=>{tab="paraguay";document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x.dataset.tab==="paraguay"));render();document.querySelector("#content").scrollIntoView({behavior:"smooth"});};
-$("#soundBtn").onclick=()=>{player.muted=!player.muted;$("#soundBtn").textContent=player.muted?"Activar sonido":"Silenciar";player.play().catch(()=>{});};
+$("#soundBtn").onclick=()=>{player.muted=!player.muted;rotMuted=player.muted;$("#soundBtn").textContent=player.muted?"Activar sonido":"Silenciar";player.play().catch(()=>{});};
 function fsElement(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
 async function toggleFullscreen(){
  $("#playErr").textContent="";
@@ -300,6 +477,7 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;
 $("#installBtn").onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice;deferred=null;}else{tab="instalar";render();document.querySelector("#content").scrollIntoView({behavior:"smooth"});}};
 render();
 player.play().catch(()=>{});
+cargarCanal();
 /* Actualizar catálogo paraguayo desde la lista pública, solo canales .py https */
 fetch("https://iptv-org.github.io/iptv/countries/py.m3u").then(r=>r.text()).then(t=>{
  const fresh=[];let info="";
